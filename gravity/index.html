@@ -502,7 +502,7 @@ Promise.race([fr,new Promise(r=>setTimeout(r,900))]).catch(()=>{}).then(()=>setT
   <button id="howtobtn" class="big">❓ How to play</button>
   </div>
   <button id="sndhome" class="sndbtn">🔊 Sound on</button>
-  <small style="opacity:.7">Version 8 · tilt controls in levels on phones</small>
+  <small style="opacity:.7">Version 9 · tilt fix for levels</small>
 </div></div>
 <div id="lvlsel"><div class="card"><h2>🏁 Levels</h2><div id="lvgrid"></div><button id="lvhelp">❓ How to play</button><button id="lvball">🎨 Customise ball</button><button id="lvclose">Close</button></div></div>
 <div id="shop"><div class="card"><h2>🛒 Shop</h2><div id="shopbal"></div><div id="shopev"></div><h3>Backgrounds</h3><div class="shopgrid" id="shopbg"></div><h3>Balls for your levels</h3><div class="shopgrid g3" id="shopball"></div><h3>Shapes for the sandbox</h3><div class="shopgrid g3" id="shopsh"></div><button id="shopclose">Close</button></div></div>
@@ -771,6 +771,9 @@ function makeShape(pts) {
 function pos(e) { const r = canvas.getBoundingClientRect(), s = canvas.width/(r.width || 1); return {x:(e.clientX-r.left)*s, y:(e.clientY-r.top)*s}; }
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 canvas.addEventListener('click', e => { if (game && !game.over && game.click) game.click(pos(e)); });
+// levels on phones: the first tap switches tilt on (iPhones only allow it straight after a touch)
+const lvTiltTap = () => { if (game && game.wantsTilt && !LT.on && !LT.failed) lvTiltOn(); };
+canvas.addEventListener('touchend', lvTiltTap); canvas.addEventListener('click', lvTiltTap);
 canvas.addEventListener('pointerdown', e => {
   pointer = pos(e);
   if (game) { if (game.over) { if (game.t - game.overAt > 30) startGame(game.next || game.id); } else if (game.tap) game.tap(pointer, e); return; }
@@ -867,15 +870,17 @@ $('tilt').onclick = async e => {
 if (!('DeviceOrientationEvent' in window)) $('tilt').style.display = 'none';
 // Tilt steering for the arrow levels. Phones only allow motion sensors on a normal https page, not inside an embedded frame
 // (a Claude artifact is one), so the 📱 button only appears where tilt can actually work.
-const LT = {on:false, seen:false, b0:null, g0:0, failed:false};   // failed: tilt was refused or there is no sensor, so levels fall back to the thumbstick
+const LT = {on:false, seen:false, b0:null, g0:0, failed:false, busy:false};   // failed: tilt was refused or there is no sensor, so levels fall back to the thumbstick
 const canTiltLv = (() => { try { return MOBILE && 'DeviceOrientationEvent' in window && window.top === window.self; } catch (e) { return false; } })();
 function lvTiltEv(e) { if (e.beta == null || e.gamma == null) return; LT.seen = true; if (game && game.tiltEv) game.tiltEv(e); }
 function lvTiltOff() { LT.on = false; removeEventListener('deviceorientation', lvTiltEv); }
 async function lvTiltOn() {
+  if (LT.on || LT.busy) return; LT.busy = true;   // busy: don't ask twice while the phone's pop-up is open
   try {
     if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission &&
-        await DeviceOrientationEvent.requestPermission() !== 'granted') { LT.failed = true; toast('Tilt was not allowed, use the thumbstick'); return; }
-  } catch (err) { LT.failed = true; toast('Tilt is not available here, use the thumbstick'); return; }
+        await DeviceOrientationEvent.requestPermission() !== 'granted') { LT.busy = false; LT.failed = true; toast('Tilt was not allowed, use the thumbstick'); return; }
+  } catch (err) { LT.busy = false; LT.failed = true; toast('Tilt is not available here, use the thumbstick'); return; }
+  LT.busy = false;
   LT.on = true; LT.seen = false; LT.b0 = null; addEventListener('deviceorientation', lvTiltEv);
   toast('Tilt on');
   setTimeout(() => { if (LT.on && !LT.seen) { lvTiltOff(); LT.failed = true; toast('No tilt sensor found, use the thumbstick'); } }, 1800);
@@ -2496,7 +2501,7 @@ const GAMES = {
       : {U:[pcx - b4/2, pcy - b4*1.5], D:[pcx - b4/2, pcy + b4*.5], L:[pcx - b4*1.5, pcy - b4/2], R:[pcx + b4*.5, pcy - b4/2]};
     const GO = CMP ? [w - 126, h - 64, 114, 52] : [w - 184, h - 92, 170, 70], slot = i => [w/2 - keys.length*30 + i*60 + 4, CMP ? 70 : 106, 52, 44];
     const inR = (p, r) => p.x > r[0] && p.x < r[0] + r[2] && p.y > r[1] && p.y < r[1] + r[3];
-    const hasTilt = canTiltLv && off.length < 4, TB = [w - 48, 6, 40, 38];   // 📱 tilt switch, top right
+    const hasTilt = canTiltLv && off.length < 4, TB = [w - 48, 6, 40, 38];   // 📱 tilt light, top right: green when tilt is on
     if (!sep) LT.b0 = null;   // a new level takes however the phone is held as "level"; part 2 keeps it
     let tiltHold = null, tiltT = 0;
     const setDir = k => {
@@ -2544,15 +2549,16 @@ const GAMES = {
         if (on && (k === 'Enter' || k === ' ')) { if (game.over) { if (game.t - game.overAt > 30) startGame(game.next || game.id); } else if (phase === 'card') { markSeen(news[ci]); if (++ci >= news.length) phase = 'build'; } else pressGo(); return; }
         const m = {ArrowUp:'U', ArrowDown:'D', ArrowLeft:'L', ArrowRight:'R', w:'U', s:'D', a:'L', d:'R', W:'U', S:'D', A:'L', D:'R'}[k]; if (on && m && phase !== 'card') setDir(m); },
       onFlip() { gdir = {U:'D', D:'U', L:'R', R:'L'}[gdir] || gdir; },   // a gravity switch flipped it (not a move)
-      click(p) { if (hasTilt && !LT.on && !LT.failed) lvTiltOn(); },   // phones need a tap before they share tilt, so the first tap turns it on
+      wantsTilt: hasTilt,
+      click(p) { if (hasTilt && LT.failed && inR(p, TB)) { LT.failed = false; lvTiltOn(); } },   // tap the grey 📱 to try tilt again
       tiltEv(e) {   // tipping the phone past ~18° picks the arrow that way; each change counts as a move, like a tap
         if (!hasTilt || !LT.on || phase === 'card' || warp || emerge) return;
         if (LT.b0 == null) { LT.b0 = e.beta; LT.g0 = e.gamma; return; }
         const [x, y] = tiltVec(e.gamma - LT.g0, e.beta - LT.b0), ax = Math.abs(x), ay = Math.abs(y), big = Math.max(ax, ay);
-        const d = big > .3 && big > 1.4*Math.min(ax, ay) ? (ax > ay ? (x > 0 ? 'R' : 'L') : (y > 0 ? 'D' : 'U')) : null;
+        const d = big > .25 && big > 1.3*Math.min(ax, ay) ? (ax > ay ? (x > 0 ? 'R' : 'L') : (y > 0 ? 'D' : 'U')) : null;
         if (!d || d === gdir || off.includes(d)) { tiltHold = null; return; }
         const now = performance.now(); if (tiltHold !== d) { tiltHold = d; tiltT = now; return; }
-        if (now - tiltT > 120) { setDir(d); tiltHold = null; }   // held briefly, so a wobble doesn't cost a move
+        if (now - tiltT > 80) { setDir(d); tiltHold = null; }   // held briefly, so a wobble doesn't cost a move
       },
       tap(p, e) {
         if (warp || emerge) return;
@@ -2682,9 +2688,9 @@ const GAMES = {
           const kr = CMP ? 17 : 22, kg = c.createRadialGradient(bx + kx - kr*.3, by + ky - kr*.3, 2, bx + kx, by + ky, kr); kg.addColorStop(0, '#c9c1ff'); kg.addColorStop(1, '#7a6cf0');
           c.globalAlpha = 1; c.fillStyle = kg; c.beginPath(); c.arc(bx + kx, by + ky, kr, 0, 6.283); c.fill(); c.strokeStyle = 'rgba(255,255,255,.6)'; c.lineWidth = 1.5; c.stroke();
         }
-        if (false) {   // old 📱 tilt switch, no longer needed: tilt is always on for phones
-          c.fillStyle = LT.on ? '#8a7dff' : 'rgba(255,255,255,.12)'; rr(c, TB[0], TB[1], TB[2], TB[3], 12); c.fill();
-          c.strokeStyle = LT.on ? '#d6d0ff' : 'rgba(255,255,255,.25)'; c.lineWidth = 1.5; c.stroke();
+        if (hasTilt) {   // 📱 light: green = tilt is steering, grey = not yet (tap the game to start it)
+          c.fillStyle = LT.on ? '#2fbf71' : `rgba(255,255,255,${.12 + pulse*.15})`; rr(c, TB[0], TB[1], TB[2], TB[3], 12); c.fill();
+          c.strokeStyle = LT.on ? '#b8ffd6' : 'rgba(255,255,255,.25)'; c.lineWidth = 1.5; c.stroke();
           c.font = '19px system-ui,sans-serif'; c.textAlign = 'center'; c.fillStyle = '#fff'; c.fillText('📱', TB[0] + TB[2]/2, TB[1] + 26);
         }
         { const mx = 18, my = 52, gsv = S.gs || 1;   // gravity strength gauge
