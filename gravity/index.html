@@ -274,7 +274,7 @@
     <button id="endless" title="Open floor: shapes fall out the bottom forever">⬇ Endless</button>
     <button id="impact" title="Shapes explode when they hit something hard">💥 Impact boom</button>
     <button id="pull" title="Press and hold to pull everything toward you">🧲 Pull</button>
-    <button id="tilt" title="Tilt your phone to steer gravity">📱 Tilt</button>
+    <button id="tilt">📱 Tilt</button>
     <button id="gbtn">Gravity: down</button>
     <button id="tbtn" class="on">Trails</button>
     <button id="burst">Burst</button>
@@ -501,9 +501,8 @@ Promise.race([fr,new Promise(r=>setTimeout(r,900))]).catch(()=>{}).then(()=>setT
   <button id="ballbtn" class="big">🎨 Customise ball</button>
   <button id="howtobtn" class="big">❓ How to play</button>
   </div>
-  <small>Tip: on your phone, tap 📱 Tilt in the sandbox, or 📱 at the top right of an arrow level, to steer gravity by tilting. Tilt needs the game opened as its own web page.</small>
   <button id="sndhome" class="sndbtn">🔊 Sound on</button>
-  <small style="opacity:.7">Version 6 · sounds and animations</small>
+  <small style="opacity:.7">Version 7 · removed tilt tips</small>
 </div></div>
 <div id="lvlsel"><div class="card"><h2>🏁 Levels</h2><div id="lvgrid"></div><button id="lvhelp">❓ How to play</button><button id="lvball">🎨 Customise ball</button><button id="lvclose">Close</button></div></div>
 <div id="shop"><div class="card"><h2>🛒 Shop</h2><div id="shopbal"></div><div id="shopev"></div><h3>Backgrounds</h3><div class="shopgrid" id="shopbg"></div><h3>Balls for your levels</h3><div class="shopgrid g3" id="shopball"></div><h3>Shapes for the sandbox</h3><div class="shopgrid g3" id="shopsh"></div><button id="shopclose">Close</button></div></div>
@@ -878,7 +877,7 @@ async function lvTiltOn() {
         await DeviceOrientationEvent.requestPermission() !== 'granted') { toast('Tilt was not allowed'); return; }
   } catch (err) { toast('Tilt is not available here'); return; }
   LT.on = true; LT.seen = false; LT.b0 = null; addEventListener('deviceorientation', lvTiltEv);
-  toast('Tilt on: tip the phone to steer gravity');
+  toast('Tilt on');
   setTimeout(() => { if (LT.on && !LT.seen) { lvTiltOff(); toast('No tilt sensor found'); } }, 1800);
 }
 $('burst').onclick = () => burst(canvas.width/2, canvas.height/3);
@@ -2015,7 +2014,7 @@ const SV7 = SVGW(PANEL(4, 4, 150, 182) + PANEL(166, 4, 150, 182) + LBL(79, 180, 
   `<defs><radialGradient id='hth'><stop offset='0' stop-color='#000'/><stop offset='.6' stop-color='#07021a'/><stop offset='1' stop-color='#7850ff'/></radialGradient></defs>`);
 const HT = [
   {i:'🪐', t:'Welcome!', svg:SV1, cap:['🧪 Sandbox', '🏁 Levels', '🎮 Mini games']},
-  {i:'🧪', t:'Sandbox', svg:SV2, cap:['👆 Tap: drop', '↗ Drag: throw', '✏ Draw: make a shape', '📱 Tilt or ⬇ Gravity to bend it']},
+  {i:'🧪', t:'Sandbox', svg:SV2, cap:['👆 Tap: drop', '↗ Drag: throw', '✏ Draw: make a shape', '⬇ Gravity to bend it']},
   {i:'✨', t:'Special tools', svg:SV3, cap:['🟢 Launch', '➡ Carry', '💨 Blow', '🌀 Teleport', '🔄 Flip gravity']},
   {i:'🏁', t:'Levels', svg:SV4, cap:['▶ GO', '🕹 Thumbstick or ⌨ arrow keys steer gravity', '🎯 Hit the ring', '⭐ Fewer moves, more stars']},
   {i:'🕳', t:'Black holes', svg:SV7, cap:['🕳 Fly in', '➜ Pop out in part 2', '🎯 Find the ring']},
