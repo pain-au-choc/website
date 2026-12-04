@@ -2,79 +2,101 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sandbox Gaming · Coming soon</title>
-<meta name="description" content="Sandbox Gaming: physics games you can play in your browser. Coming soon.">
-<meta name="theme-color" content="#05060d">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sandbox Gaming</title>
+<meta name="description" content="Browser games made by Sandbox Gaming. Free to play on phone or computer.">
+<meta name="theme-color" content="#070813">
+<link href="https://fonts.googleapis.com/css2?family=Black+Ops+One&display=swap" rel="stylesheet">
 <style>
+  /* Sandbox Gaming homepage. To add a game: add one entry to the GAMES list near the bottom. */
   * { box-sizing: border-box; }
-  html, body { margin: 0; height: 100%; }
+  html, body { margin: 0; min-height: 100%; }
   body {
-    min-height: 100vh; display: grid; place-items: center; overflow: hidden;
-    background: radial-gradient(900px 600px at 50% 40%, #1b1440 0%, #090a1c 60%, #05060d 100%);
-    color: #dfe3ff; font: 16px/1.5 Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+    background: radial-gradient(1100px 650px at 50% -8%, #1d1a4a 0%, #090a1c 62%) #070813;
+    color: #dfe3ff; font: 16px/1.5 system-ui, -apple-system, 'Segoe UI', sans-serif;
+    padding: env(safe-area-inset-top) 20px env(safe-area-inset-bottom);
   }
-  /* three layers of drifting stars */
-  .stars { position: fixed; inset: -50%; pointer-events: none; background-repeat: repeat; animation: drift linear infinite; }
-  .s1 { background-size: 240px 240px; opacity: .5; animation-duration: 160s;
-        background-image: radial-gradient(1px 1px at 20px 30px, #fff, transparent), radial-gradient(1px 1px at 140px 90px, #cfd6ff, transparent), radial-gradient(1px 1px at 200px 200px, #fff, transparent), radial-gradient(1px 1px at 70px 170px, #ffd9f2, transparent); }
-  .s2 { background-size: 380px 380px; opacity: .7; animation-duration: 110s;
-        background-image: radial-gradient(1.5px 1.5px at 60px 80px, #fff, transparent), radial-gradient(1.5px 1.5px at 300px 140px, #bfe6ff, transparent), radial-gradient(1.5px 1.5px at 180px 320px, #fff, transparent); }
-  .s3 { background-size: 560px 560px; opacity: .9; animation-duration: 70s;
-        background-image: radial-gradient(2px 2px at 120px 200px, #fff, transparent), radial-gradient(2px 2px at 420px 460px, #ffe6c8, transparent); }
-  @keyframes drift { to { transform: translate(-240px, 120px); } }
+  /* twinkling star field behind everything */
+  body::before {
+    content: ''; position: fixed; inset: 0; pointer-events: none; z-index: -1; opacity: .5;
+    background-size: 320px 320px;
+    background-image: radial-gradient(1.4px 1.4px at 30px 40px,#fff,transparent), radial-gradient(1px 1px at 120px 90px,#cfd3ff,transparent),
+      radial-gradient(1.6px 1.6px at 210px 30px,#fff,transparent), radial-gradient(1px 1px at 270px 150px,#ffd9f5,transparent),
+      radial-gradient(1.2px 1.2px at 80px 220px,#bfeaff,transparent), radial-gradient(1px 1px at 180px 270px,#fff,transparent);
+    animation: drift 140s linear infinite;
+  }
+  @keyframes drift { to { background-position: 320px 640px; } }
 
-  main { position: relative; text-align: center; padding: 32px 20px; display: flex; flex-direction: column; align-items: center; gap: 28px; }
-
-  /* the rubber-stamp logo */
+  header { text-align: center; padding: 56px 0 28px; }
+  /* the red rubber-stamp logo, same style as the game intro */
   .stamp {
-    --fs: clamp(44px, 11vw, 96px); margin: .3em 0 .45em;
-    display: inline-block; rotate: -9deg; color: #e23b2e; font-family: "Black Ops One", "Arial Black", Impact, sans-serif;
-    line-height: 1; padding: .18em .3em .22em; border: .07em solid currentColor; border-radius: .06em; position: relative;
-    filter: drop-shadow(0 0 30px rgba(226, 59, 46, .35));
-    animation: slam .7s cubic-bezier(.2, 1.4, .4, 1) both;
+    display: inline-block; transform: rotate(-8deg); color: #e23b2e; line-height: 1;
+    font-family: 'Black Ops One', 'Arial Black', Impact, sans-serif;
+    border: 6px solid currentColor; border-radius: 6px; padding: 14px 22px 16px; position: relative;
   }
-  .stamp::before { content: ""; position: absolute; inset: .1em; border: .028em solid currentColor; border-radius: .03em; }
-  .stamp .big { display: block; font-size: var(--fs); letter-spacing: .02em; }
-  .stamp .small { display: block; font-size: calc(var(--fs) * .34); letter-spacing: .6em; padding-left: .6em; margin-top: .12em; padding-top: .16em; border-top: .08em solid currentColor; }
-  @keyframes slam { from { opacity: 0; transform: scale(2.4); } 60% { opacity: 1; } }
+  .stamp::before { content: ''; position: absolute; inset: 5px; border: 2px solid currentColor; border-radius: 3px; }
+  .stamp .s1 { font-size: clamp(40px, 11vw, 88px); letter-spacing: .02em; }
+  .stamp .s2 { font-size: clamp(14px, 4vw, 32px); letter-spacing: .6em; padding-left: .6em; margin-top: 8px; padding-top: 8px; border-top: 4px solid currentColor; }
+  header p { color: #9aa0cf; margin: 30px auto 0; max-width: 34ch; }
 
-  h1 { margin: 0; font-size: clamp(26px, 5vw, 40px); font-weight: 600; letter-spacing: -.01em;
-       background: linear-gradient(90deg, #d2c4ff, #7fe0ff, #ffb3e6); -webkit-background-clip: text; background-clip: text; color: transparent; }
-  p { margin: -12px 0 0; max-width: 34ch; color: #9aa0cf; }
+  main { max-width: 900px; margin: 0 auto; padding-bottom: 60px; }
+  h2 { font-size: 13px; letter-spacing: .14em; text-transform: uppercase; color: #9aa0cf; font-weight: 600; margin: 0 0 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 16px; }
 
-  /* a ball bouncing on a little floor */
-  .bounce { position: relative; width: 120px; height: 90px; }
-  .ball { position: absolute; left: 50%; top: 0; width: 26px; height: 26px; margin-left: -13px; border-radius: 50%;
-          background: radial-gradient(circle at 35% 30%, #fff6c8, #ffd36a 45%, #c98a12); box-shadow: 0 0 18px rgba(255, 211, 106, .6);
-          animation: fall 1.1s cubic-bezier(.45, 0, 1, .6) infinite alternate; }
-  .shadow { position: absolute; left: 50%; bottom: 0; width: 34px; height: 6px; margin-left: -17px; border-radius: 50%; background: rgba(0, 0, 0, .55);
-            animation: grow 1.1s cubic-bezier(.45, 0, 1, .6) infinite alternate; }
-  .floor { position: absolute; left: 0; right: 0; bottom: 2px; height: 2px; border-radius: 2px; background: linear-gradient(90deg, transparent, #8a7dff, transparent); }
-  @keyframes fall { 90% { transform: translateY(58px) scale(1, 1); } to { transform: translateY(62px) scale(1.18, .82); } }
-  @keyframes grow { from { transform: scale(.4); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+  .card {
+    display: flex; flex-direction: column; gap: 6px; padding: 22px; border-radius: 24px; text-decoration: none; color: inherit;
+    background: linear-gradient(160deg, rgba(46,40,104,.9), rgba(18,20,44,.9));
+    border: 1px solid rgba(255,255,255,.13);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.1), 0 20px 50px rgba(0,0,0,.45);
+    transition: transform .2s, border-color .2s, box-shadow .2s;
+  }
+  .card:hover, .card:focus-visible { transform: translateY(-4px); border-color: rgba(138,125,255,.6); box-shadow: 0 24px 60px rgba(0,0,0,.5), 0 0 40px rgba(138,125,255,.25); outline: none; }
+  .card .icon { font-size: 52px; line-height: 1.1; }
+  .card h3 { margin: 4px 0 0; font-size: 22px; }
+  .card p { margin: 0; color: #b8bde6; font-size: 14.5px; flex: 1; }
+  .card .play {
+    align-self: flex-start; margin-top: 10px; padding: 9px 20px; border-radius: 999px; font-weight: 600; color: #fff;
+    background: linear-gradient(135deg, #8a7dff, #c46bff); box-shadow: 0 4px 18px rgba(160,120,255,.5);
+  }
+  .soon { opacity: .45; pointer-events: none; }
+  .soon .play { background: rgba(255,255,255,.12); box-shadow: none; }
 
-  footer { position: fixed; bottom: 16px; left: 0; right: 0; text-align: center; font-size: 13px; color: #5d6394; }
-
-  @media (prefers-reduced-motion: reduce) { .stars, .ball, .shadow, .stamp { animation: none; } }
+  footer { text-align: center; color: #656c9a; font-size: 13px; padding: 20px 0 40px; }
+  @media (prefers-reduced-motion: reduce) { body::before { animation: none; } .card { transition: none; } }
 </style>
 </head>
 <body>
-  <div class="stars s1"></div><div class="stars s2"></div><div class="stars s3"></div>
+<header>
+  <div class="stamp"><div class="s1">SANDBOX</div><div class="s2">GAMING</div></div>
+  <p>Free games you can play right here in your browser, on a phone or a computer.</p>
+</header>
 
-  <main>
-    <div class="stamp" role="img" aria-label="Sandbox Gaming">
-      <span class="big" aria-hidden="true">SANDBOX</span>
-      <span class="small" aria-hidden="true">GAMING</span>
-    </div>
-    <h1>Coming soon</h1>
-    <p>Physics games you can play right in your browser. We're putting the finishing touches on them now.</p>
-    <div class="bounce" aria-hidden="true"><div class="floor"></div><div class="shadow"></div><div class="ball"></div></div>
-  </main>
+<main>
+  <h2>Games</h2>
+  <div class="grid" id="games"></div>
+</main>
 
-  <footer>© 2026 Sandbox Gaming</footer>
+<footer>Made with Sandbox Gaming</footer>
+
+<script>
+// ===== The list of games =====
+// To add a new game: copy one line, change the details, and set "folder" to the game's folder name.
+// Leave "folder" empty ('') to show a greyed-out "Coming soon" card.
+const GAMES = [
+  { icon: '🪐', name: 'Gravity Sandbox', folder: 'gravity',
+    about: 'Drop, throw and draw shapes, bend gravity, beat the levels and play six mini games.' },
+  { icon: '❓', name: 'Next game', folder: '',
+    about: 'Something new is on the way.' },
+];
+
+const grid = document.getElementById('games');
+for (const g of GAMES) {
+  const card = document.createElement(g.folder ? 'a' : 'div');
+  card.className = 'card' + (g.folder ? '' : ' soon');
+  if (g.folder) card.href = g.folder + '/';   // relative link, so it works on any address
+  card.innerHTML = `<div class="icon">${g.icon}</div><h3>${g.name}</h3><p>${g.about}</p><span class="play">${g.folder ? '▶ Play' : 'Coming soon'}</span>`;
+  grid.appendChild(card);
+}
+</script>
 </body>
 </html>
