@@ -57,6 +57,9 @@
   #lvgrid button { padding:12px 0; text-align:center; font-weight:600; border-radius:14px; }
   #lvgrid button[disabled] { opacity:.28; }
   #lvlsel button { border-radius:16px; }
+  #lvctrl { display:none; gap:8px; align-items:center; justify-content:center; flex-wrap:wrap; }   /* phones only: pick tilt or swipe */
+  #lvctrl span { width:100%; text-align:center; font-size:14px; opacity:.8; }
+  #lvctrl button { flex:1; padding:12px; font-size:16px; }
   #games .card, #lvlsel .card, #shop .card, #locker .card, #howto .card { max-height:88vh; overflow:auto; }
   #shop h3, #locker h3 { margin:6px 0 0; font-size:14px; color:#b8bde6; }
   .shopgrid { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
@@ -502,9 +505,9 @@ Promise.race([fr,new Promise(r=>setTimeout(r,900))]).catch(()=>{}).then(()=>setT
   <button id="howtobtn" class="big">❓ How to play</button>
   </div>
   <button id="sndhome" class="sndbtn">🔊 Sound on</button>
-  <small style="opacity:.7">Version 9 · tilt fix for levels</small>
+  <small style="opacity:.7">Version 10 · pick tilt or swipe for levels</small>
 </div></div>
-<div id="lvlsel"><div class="card"><h2>🏁 Levels</h2><div id="lvgrid"></div><button id="lvhelp">❓ How to play</button><button id="lvball">🎨 Customise ball</button><button id="lvclose">Close</button></div></div>
+<div id="lvlsel"><div class="card"><h2>🏁 Levels</h2><div id="lvctrl"><span>Steer gravity with:</span><button data-c="tilt">📱 Tilt</button><button data-c="swipe">👆 Swipe</button></div><div id="lvgrid"></div><button id="lvhelp">❓ How to play</button><button id="lvball">🎨 Customise ball</button><button id="lvclose">Close</button></div></div>
 <div id="shop"><div class="card"><h2>🛒 Shop</h2><div id="shopbal"></div><div id="shopev"></div><h3>Backgrounds</h3><div class="shopgrid" id="shopbg"></div><h3>Balls for your levels</h3><div class="shopgrid g3" id="shopball"></div><h3>Shapes for the sandbox</h3><div class="shopgrid g3" id="shopsh"></div><button id="shopclose">Close</button></div></div>
 <div id="locker"><div class="card"><h2>🎨 Your ball</h2><canvas id="lkprev" width="110" height="110" style="align-self:center;position:static;box-shadow:none"></canvas>
   <h3>Your balls</h3><div class="swatches" id="lkball"></div><h3>Colour</h3><div class="swatches" id="lkcol"></div><h3>Pattern</h3><div class="shopgrid" id="lkpat" style="grid-template-columns:repeat(3,1fr)"></div>
@@ -870,7 +873,8 @@ $('tilt').onclick = async e => {
 if (!('DeviceOrientationEvent' in window)) $('tilt').style.display = 'none';
 // Tilt steering for the arrow levels. Phones only allow motion sensors on a normal https page, not inside an embedded frame
 // (a Claude artifact is one), so the 📱 button only appears where tilt can actually work.
-const LT = {on:false, seen:false, b0:null, g0:0, failed:false, busy:false};   // failed: tilt was refused or there is no sensor, so levels fall back to the thumbstick
+const LT = {on:false, seen:false, b0:null, g0:0, failed:false, busy:false};
+let lvCtrl = (() => { try { return localStorage.getItem('gs_ctrl') || 'tilt'; } catch (e) { return 'tilt'; } })();   // phones: 'tilt' or 'swipe' in levels (failed = tilt refused or no sensor, so swipe takes over)
 const canTiltLv = (() => { try { return MOBILE && 'DeviceOrientationEvent' in window && window.top === window.self; } catch (e) { return false; } })();
 function lvTiltEv(e) { if (e.beta == null || e.gamma == null) return; LT.seen = true; if (game && game.tiltEv) game.tiltEv(e); }
 function lvTiltOff() { LT.on = false; removeEventListener('deviceorientation', lvTiltEv); }
@@ -878,12 +882,12 @@ async function lvTiltOn() {
   if (LT.on || LT.busy) return; LT.busy = true;   // busy: don't ask twice while the phone's pop-up is open
   try {
     if (window.DeviceOrientationEvent && DeviceOrientationEvent.requestPermission &&
-        await DeviceOrientationEvent.requestPermission() !== 'granted') { LT.busy = false; LT.failed = true; toast('Tilt was not allowed, use the thumbstick'); return; }
-  } catch (err) { LT.busy = false; LT.failed = true; toast('Tilt is not available here, use the thumbstick'); return; }
+        await DeviceOrientationEvent.requestPermission() !== 'granted') { LT.busy = false; LT.failed = true; toast('Tilt was not allowed, swipe to steer instead'); return; }
+  } catch (err) { LT.busy = false; LT.failed = true; toast('Tilt is not available here, swipe to steer instead'); return; }
   LT.busy = false;
   LT.on = true; LT.seen = false; LT.b0 = null; addEventListener('deviceorientation', lvTiltEv);
   toast('Tilt on');
-  setTimeout(() => { if (LT.on && !LT.seen) { lvTiltOff(); LT.failed = true; toast('No tilt sensor found, use the thumbstick'); } }, 1800);
+  setTimeout(() => { if (LT.on && !LT.seen) { lvTiltOff(); LT.failed = true; toast('No tilt sensor found, swipe to steer instead'); } }, 1800);
 }
 $('burst').onclick = () => burst(canvas.width/2, canvas.height/3);
 const syncSnd = () => { $('snd').textContent = SFX.muted ? '🔇 Sound' : '🔊 Sound'; $('snd').classList.toggle('on', !SFX.muted); $('sndhome').textContent = SFX.muted ? '🔇 Sound off' : '🔊 Sound on'; };
@@ -1936,10 +1940,16 @@ function openLevels() {
   const g = $('lvgrid'), unlocked = lsGet('level'); g.innerHTML = '';
   for (let i = 0; i < 20; i++) {
     const b = document.createElement('button'); b.textContent = i > unlocked ? '🔒' : i + 1; b.disabled = i > unlocked; if (i === unlocked) b.classList.add('on');
-    b.onclick = () => { curLevel = i; $('lvlsel').style.display = 'none'; startGame('levels'); }; g.appendChild(b);
+    b.onclick = () => { if (canTiltLv && lvCtrl === 'tilt') lvTiltOn(); curLevel = i; $('lvlsel').style.display = 'none'; startGame('levels'); }; g.appendChild(b);   // this tap also lets the phone share tilt
   }
+  $('lvctrl').style.display = canTiltLv ? 'flex' : 'none'; syncCtrl();
   $('lvlsel').style.display = 'flex';
 }
+function syncCtrl() { document.querySelectorAll('#lvctrl button').forEach(b => b.classList.toggle('on', b.dataset.c === lvCtrl)); }
+document.querySelectorAll('#lvctrl button').forEach(b => b.onclick = () => {   // pick tilt or swipe for the levels
+  lvCtrl = b.dataset.c; try { localStorage.setItem('gs_ctrl', lvCtrl); } catch (e) {} syncCtrl();
+  if (lvCtrl === 'tilt') { LT.failed = false; lvTiltOn(); } else lvTiltOff();
+});
 $('lvclose').onclick = () => $('lvlsel').style.display = 'none';
 
 // ---------- how to play ----------
@@ -2021,7 +2031,7 @@ const HT = [
   {i:'🪐', t:'Welcome!', svg:SV1, cap:['🧪 Sandbox', '🏁 Levels', '🎮 Mini games']},
   {i:'🧪', t:'Sandbox', svg:SV2, cap:['👆 Tap: drop', '↗ Drag: throw', '✏ Draw: make a shape', '⬇ Gravity to bend it']},
   {i:'✨', t:'Special tools', svg:SV3, cap:['🟢 Launch', '➡ Carry', '💨 Blow', '🌀 Teleport', '🔄 Flip gravity']},
-  {i:'🏁', t:'Levels', svg:SV4, cap:['▶ GO', '📱 Tilt your phone or ⌨ arrow keys steer gravity', '🎯 Hit the ring', '⭐ Fewer moves, more stars']},
+  {i:'🏁', t:'Levels', svg:SV4, cap:['▶ GO', '📱 Tilt, 👆 swipe or ⌨ arrow keys steer gravity', '🎯 Hit the ring', '⭐ Fewer moves, more stars']},
   {i:'🕳', t:'Black holes', svg:SV7, cap:['🕳 Fly in', '➜ Pop out in part 2', '🎯 Find the ring']},
   {i:'🧩', t:'Items in levels', svg:SV5, cap:['👆 Pick an item', '✋ Drag it into the glowing zone', '↩ Tap it to move it']},
   {i:'🪙', t:'Coins', svg:SV6, cap:['🎮 Play to earn', '🛒 Shop', '🎨 Customise ball', '✏️ Build your own level']}
@@ -2501,7 +2511,7 @@ const GAMES = {
       : {U:[pcx - b4/2, pcy - b4*1.5], D:[pcx - b4/2, pcy + b4*.5], L:[pcx - b4*1.5, pcy - b4/2], R:[pcx + b4*.5, pcy - b4/2]};
     const GO = CMP ? [w - 126, h - 64, 114, 52] : [w - 184, h - 92, 170, 70], slot = i => [w/2 - keys.length*30 + i*60 + 4, CMP ? 70 : 106, 52, 44];
     const inR = (p, r) => p.x > r[0] && p.x < r[0] + r[2] && p.y > r[1] && p.y < r[1] + r[3];
-    const hasTilt = canTiltLv && off.length < 4, TB = [w - 48, 6, 40, 38];   // 📱 tilt light, top right: green when tilt is on
+    const hasTilt = canTiltLv && off.length < 4 && lvCtrl === 'tilt', TB = [w - 48, 6, 40, 38];   // 📱 tilt light, top right: green when tilt is on
     if (!sep) LT.b0 = null;   // a new level takes however the phone is held as "level"; part 2 keeps it
     let tiltHold = null, tiltT = 0;
     const setDir = k => {
@@ -2510,8 +2520,9 @@ const GAMES = {
     };
     // gravity controls: computers use the arrow keys (or W A S D); touch screens get a thumbstick that appears wherever the thumb lands in the bottom-left
     const NOTOUCH = !matchMedia('(any-pointer:coarse)').matches && !MOBILE, STICK = !NOTOUCH && off.length < 4;
-    const stickOn = () => STICK && (!hasTilt || LT.failed);   // phones steer by tilting; the thumbstick is only a backup
-    let tiltMsg = hasTilt && !LT.failed && !sep ? 200 : 0;   // "tilt to steer" message at the start of each level
+    const swipeOn = () => STICK && (!hasTilt || LT.failed);   // phones: swipe to steer, unless tilt was picked and works
+    const stickOn = () => false;   // the old thumbstick is switched off; swiping replaced it
+    let tiltMsg = STICK && !sep ? 200 : 0;   // "tilt" or "swipe" message at the start of each level
     const SZ = CMP ? [0, h - BOT - 10, GO[0] - 6, BOT + 10] : [0, h - 230, Math.max(150, Math.min(300, GO[0] - 10, box ? box[0] - 6 : 300)), 230], SHOME = CMP ? [12 + b4*2, h - 12 - b4/2] : [pcx, pcy], SR = CMP ? 30 : 40;
     let stick = null;   // {id, x0, y0, x, y} while a thumb is on it
     const stickDir = (dx, dy) => { const ax = Math.abs(dx), ay = Math.abs(dy); if (Math.max(ax, ay) < SR*.45) return null; return ax > ay ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U'); };
@@ -2564,7 +2575,8 @@ const GAMES = {
         if (warp || emerge) return;
         if (phase === 'card') { markSeen(news[ci]); if (++ci >= news.length) phase = 'build'; return; }
         if (inR(p, GO)) { pressGo(); return; }
-        if (stickOn() && !stick && inR(p, SZ)) { stick = {id:e ? e.pointerId : 0, x0:p.x, y0:p.y, x:p.x, y:p.y}; return; }
+        const swipe = () => { stick = {id:e ? e.pointerId : 0, x0:p.x, y0:p.y, x:p.x, y:p.y, swipe:true}; };   // start a swipe here
+        if (swipeOn() && !stick && phase === 'run') { swipe(); return; }   // ball rolling: any swipe steers
         const si = keys.findIndex((k, i) => inR(p, slot(i))); if (si > -1) { sel = keys[si]; return; }
         const hit = props.find(q => !q.fixed && Math.hypot(q.x - p.x, q.y - p.y) < (q.w ? q.w/2 : 24) + 6);
         if (hit) {
@@ -2572,10 +2584,17 @@ const GAMES = {
           if (hit.type === 'portal') { if (portalPending === hit) portalPending = null; else if (hit.mate) { hit.mate.mate = null; portalPending = hit.mate; } }
           props = props.filter(q => q !== hit); SFX.pickUp(); inv[hit.type]++; moves--; edit(); if (keys.includes(hit.type)) sel = hit.type; return;
         }
-        if (sel && inv[sel] > 0 && inZone(sel, p)) drag = {x:p.x, y:p.y};
+        if (sel && inv[sel] > 0 && inZone(sel, p)) { drag = {x:p.x, y:p.y}; return; }
+        if (swipeOn() && !stick) swipe();   // building: a swipe that isn't placing an item steers
       },
       move(p, e) {   // thumbstick: the base follows the thumb if it slides too far, so it never runs out of room
         if (!stick || e && e.pointerId !== stick.id) return;
+        if (stick.swipe) {   // swipe: once the finger has moved far enough, gravity points that way
+          const dx = p.x - stick.x0, dy = p.y - stick.y0; stick.x = p.x; stick.y = p.y;
+          if (Math.hypot(dx, dy) < 26 || phase === 'card' || warp || emerge) return;
+          const dir = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'R' : 'L') : (dy > 0 ? 'D' : 'U');
+          if (dir !== gdir) setDir(dir); stick.x0 = p.x; stick.y0 = p.y; return;   // start again from here, so one finger can swipe several ways
+        }
         let dx = p.x - stick.x0, dy = p.y - stick.y0, d = Math.hypot(dx, dy);
         if (d > SR*1.5) { const k = (d - SR*1.5)/d; stick.x0 += dx*k; stick.y0 += dy*k; dx = p.x - stick.x0; dy = p.y - stick.y0; }
         stick.x = p.x; stick.y = p.y; const dir = stickDir(dx, dy); if (dir && dir !== gdir && phase !== 'card' && !warp && !emerge) setDir(dir);
@@ -2704,7 +2723,7 @@ const GAMES = {
         if (!MOBILE) { c.fillStyle = 'rgba(255,255,255,.4)'; c.font = '500 11px system-ui,sans-serif'; c.fillText('Enter / Space', GO[0] + GO[2]/2, GO[1] - 7); }
         if (drag) aimPreview(c, sel, drag, pointer, L.world ? 1 : ps);
         if (tut && phase !== 'card') {   // tutorial: three short prompts, then never again
-          const step = phase === 'build' ? 0 : usedArrow ? 2 : 1, txt = [NOTOUCH ? 'Click GO or press Space' : 'Tap GO to drop the ball', NOTOUCH ? 'Press an arrow key to steer gravity' : stickOn() ? 'Push the thumbstick to steer gravity' : 'Tip your phone to steer gravity', 'Guide the ball into the ring'][step];
+          const step = phase === 'build' ? 0 : usedArrow ? 2 : 1, txt = [NOTOUCH ? 'Click GO or press Space' : 'Tap GO to drop the ball', NOTOUCH ? 'Press an arrow key to steer gravity' : swipeOn() ? 'Swipe to steer gravity' : 'Tip your phone to steer gravity', 'Guide the ball into the ring'][step];
           const tx = step === 0 ? GO[0] + GO[2]/2 : step === 1 ? (!stickOn() ? ball.position.x : SHOME[0]) : gx, ty = step === 0 ? GO[1] + GO[3]/2 : step === 1 ? (!stickOn() ? ball.position.y : SHOME[1]) : gy, tr = step === 0 ? (CMP ? 46 : 62) : step === 1 ? (!stickOn() ? 30 : SR + 22) : grr + 18;
           c.strokeStyle = `rgba(255,255,255,${.35 + pulse*.5})`; c.lineWidth = 3; c.beginPath(); c.arc(tx, ty, tr + pulse*6, 0, 6.283); c.stroke();
           c.font = '600 15px system-ui,sans-serif'; const tw = c.measureText(txt).width + 32;
@@ -2724,8 +2743,15 @@ const GAMES = {
         }
         if (warp) { const k = Math.min(1, warp.t/58), a = Math.pow(k, 2.2), rg = c.createRadialGradient(gx, gy, 0, gx, gy, Math.max(w, h)*k*1.25); rg.addColorStop(0, `rgba(8,3,26,${a})`); rg.addColorStop(.7, `rgba(60,30,140,${a*.85})`); rg.addColorStop(1, 'rgba(60,30,140,0)'); c.fillStyle = rg; c.fillRect(0, 0, w, h); }
         if (fade > 0) { c.fillStyle = `rgba(8,3,26,${fade/40})`; c.fillRect(0, 0, w, h); }
-        if (banner > 0) { c.save(); c.globalAlpha = Math.min(1, banner/30); c.fillStyle = 'rgba(8,6,28,.82)'; rr(c, w/2 - 130, 168, 260, 78, 18); c.fill(); c.fillStyle = '#d6c8ff'; c.font = '700 24px system-ui,sans-serif'; c.fillText('PART 2', w/2, 196); c.font = '500 13px system-ui,sans-serif'; c.fillStyle = '#9aa0cf'; c.fillText('You came out of the black hole’s exit', w/2, 218); c.fillText(sep && sep.arrowsNew && off.length < 4 ? (NOTOUCH ? 'Steer with the arrow keys to the green ring' : stickOn() ? 'Steer with the thumbstick to the green ring' : 'Tilt your phone to the green ring') : 'Now get to the green ring', w/2, 236); c.restore(); }
-        if (tiltMsg > 0 && phase !== 'card' && !LT.failed) {   // start of level: tell phone players it's tilt controls
+        if (banner > 0) { c.save(); c.globalAlpha = Math.min(1, banner/30); c.fillStyle = 'rgba(8,6,28,.82)'; rr(c, w/2 - 130, 168, 260, 78, 18); c.fill(); c.fillStyle = '#d6c8ff'; c.font = '700 24px system-ui,sans-serif'; c.fillText('PART 2', w/2, 196); c.font = '500 13px system-ui,sans-serif'; c.fillStyle = '#9aa0cf'; c.fillText('You came out of the black hole’s exit', w/2, 218); c.fillText(sep && sep.arrowsNew && off.length < 4 ? (NOTOUCH ? 'Steer with the arrow keys to the green ring' : swipeOn() ? 'Swipe to steer to the green ring' : 'Tilt your phone to the green ring') : 'Now get to the green ring', w/2, 236); c.restore(); }
+        if (stick && stick.swipe) { c.strokeStyle = 'rgba(185,176,255,.6)'; c.lineWidth = 6; c.lineCap = 'round'; c.beginPath(); c.moveTo(stick.x0, stick.y0); c.lineTo(stick.x, stick.y); c.stroke(); }   // swipe trail
+        if (tiltMsg > 0 && phase !== 'card' && swipeOn()) {   // start of level: tell phone players it's swipe controls
+          c.save(); c.globalAlpha = Math.min(1, tiltMsg/30); c.fillStyle = 'rgba(8,6,28,.88)'; rr(c, w/2 - 140, 120, 280, 62, 18); c.fill();
+          c.strokeStyle = '#8a7dff'; c.lineWidth = 2; c.stroke(); c.textAlign = 'center';
+          c.fillStyle = '#fff'; c.font = '700 18px system-ui,sans-serif'; c.fillText('👆 Swipe controls', w/2, 146);
+          c.fillStyle = '#c9c3ff'; c.font = '500 13px system-ui,sans-serif'; c.fillText('Swipe any way to send gravity that way', w/2, 168); c.restore();
+        }
+        if (tiltMsg > 0 && phase !== 'card' && !swipeOn()) {   // start of level: tell phone players it's tilt controls
           c.save(); c.globalAlpha = Math.min(1, tiltMsg/30); c.fillStyle = 'rgba(8,6,28,.88)'; rr(c, w/2 - 140, 120, 280, 62, 18); c.fill();
           c.strokeStyle = '#8a7dff'; c.lineWidth = 2; c.stroke(); c.textAlign = 'center';
           c.fillStyle = '#fff'; c.font = '700 18px system-ui,sans-serif'; c.fillText('📱 Tilt controls', w/2, 146);
